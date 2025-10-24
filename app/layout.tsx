@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Parkinsans } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { AuthProvider } from "@/contexts/auth-context";
+import { BusinessProvider } from "@/contexts/business-context";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -19,9 +21,9 @@ const parkinsans = Parkinsans({
 });
 
 export const metadata: Metadata = {
-  title: "Codeguide Starter Fullstack",
+  title: "JOKAS - Laptop Sales & Rentals Platform",
   description:
-    "A modern Next.js starter with TypeScript, TailwindCSS, shadcn/ui, Better Auth, and Drizzle ORM",
+    "Multitenant platform for managing laptop sales, rentals, and inventory with integrated POS and accounting features",
 };
 
 export default function RootLayout({
@@ -29,6 +31,10 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Extract business slug from request headers for server-side
+  // Note: This would need to be handled in a different way for Next.js App Router
+  // For now, we'll let the BusinessProvider handle it client-side
+
   return (
     <html lang="en" suppressHydrationWarning>
       <body
@@ -40,7 +46,11 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <AuthProvider>
+            <BusinessProvider>
+              {children}
+            </BusinessProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

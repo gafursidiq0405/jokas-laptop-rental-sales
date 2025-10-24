@@ -1,117 +1,99 @@
-# Project Requirements Document: codeguide-starter
-
----
+# Project Requirements Document (PRD)
 
 ## 1. Project Overview
+The JOKAS Web App (`jokas-laptop-rental-sales`) is a multi-tenant web application that serves as both a storefront and back-office system for businesses renting and selling laptops. It lets end users browse and book laptop rentals or buy devices, while giving business owners and cashiers a secure dashboard and POS interface to manage inventory, transactions, and accounting in real time.
 
-The **codeguide-starter** project is a boilerplate web application that provides a ready-made foundation for any web project requiring secure user authentication and a post-login dashboard. It sets up the common building blocks—sign-up and sign-in pages, API routes to handle registration and login, and a simple dashboard interface driven by static data. By delivering this skeleton, it accelerates development time and ensures best practices are in place from day one.
-
-This starter kit is being built to solve the friction developers face when setting up repeated common tasks: credential handling, session management, page routing, and theming. Key objectives include: 1) delivering a fully working authentication flow (registration & login), 2) providing a gated dashboard area upon successful login, 3) establishing a clear, maintainable project structure using Next.js and TypeScript, and 4) demonstrating a clean theming approach with global and section-specific CSS. Success is measured by having an end-to-end login journey in under 200 lines of code and zero runtime type errors.
-
----
+We’re building this platform to streamline operations for small-to-medium rental businesses. By decoupling the frontend (Next.js) from the backend (Laravel 11 API), we achieve a flexible, maintainable architecture. Key success criteria include: rapid storefront performance (TTI under 3 seconds), secure authentication flows, real-time inventory updates, and clear role-based interfaces for owners versus cashiers.
 
 ## 2. In-Scope vs. Out-of-Scope
 
-### In-Scope (Version 1)
-- User registration (sign-up) form with validation
-- User login (sign-in) form with validation
-- Next.js API routes under `/api/auth/route.ts` handling:
-  - Credential validation
-  - Password hashing (e.g., bcrypt)
-  - Session creation or JWT issuance
-- Protected dashboard pages under `/dashboard`:
-  - `layout.tsx` wrapping dashboard content
-  - `page.tsx` rendering static data from `data.json`
-- Global application layout in `/app/layout.tsx`
-- Basic styling via `globals.css` and `dashboard/theme.css`
-- TypeScript strict mode enabled
+### In-Scope (v1.0)
+- Public-facing storefront with product listing, search, and rental booking forms
+- Multi-tenant routing (`/[business-slug]`) to isolate each business’s data and UI
+- Secure authentication using Laravel Sanctum or Passport (sign-up, sign-in, token storage)
+- Role-based dashboards:
+  - **Owner Dashboard**: interactive charts (sales, rentals, expenses), inventory overview, accounting ledger
+  - **Cashier POS**: add items to cart, apply discounts, process sales, handle rental checkouts and returns
+- Inventory management screens: add/edit stock, update quantities, track rental status
+- Invoicing modal and WhatsApp checkout link generation
+- Centralized API client in the Next.js app (`lib/api-client.ts`) using Axios or Fetch
+- State management for sessions, shopping cart, and user roles (Zustand or Jotai)
+- Responsive design with dark mode support (Tailwind CSS, next-themes)
+- Basic unit and integration tests (React Testing Library, Vitest)
+- CI/CD pipeline for frontend deployment (GitHub Actions → Vercel)
 
-### Out-of-Scope (Later Phases)
-- Integration with a real database (PostgreSQL, MongoDB, etc.)
-- Advanced authentication flows (password reset, email verification, MFA)
-- Role-based access control (RBAC)
-- Multi-tenant or white-label theming
-- Unit, integration, or end-to-end testing suites
-- CI/CD pipeline and production deployment scripts
-
----
+### Out-of-Scope (Phase 2+)
+- Native mobile apps (iOS/Android)
+- Advanced analytics / machine learning insights
+- Payment gateway integrations beyond WhatsApp link (e.g., Stripe, PayPal)
+- Multi-currency support
+- In-depth accounting features (tax calculations, multi-ledger consolidation)
+- Admin role beyond Owner and Cashier (e.g., regional managers)
 
 ## 3. User Flow
+A new user lands on the storefront via `https://app.example.com/acme-laptops`. They browse products, view laptop details, choose rental dates or purchase options, fill out the booking form (including ID upload), and proceed. The “Checkout via WhatsApp” button opens a pre-filled message in the user’s WhatsApp app with order details.
 
-A new visitor lands on the root URL and sees a welcome page with options to **Sign Up** or **Sign In**. If they choose Sign Up, they fill in their email, password, and hit “Create Account.” The form submits to `/api/auth/route.ts`, which hashes the password, creates a new user session or token, and redirects them to the dashboard. If any input is invalid, an inline error message explains the issue (e.g., “Password too short”).
-
-Once authenticated, the user is taken to the `/dashboard` route. Here they see a sidebar or header defined by `dashboard/layout.tsx`, and the main panel pulls in static data from `data.json`. They can log out (if that control is present), but otherwise their entire session is managed by server-side cookies or tokens. Returning users go directly to Sign In, submit credentials, and upon success they land back on `/dashboard`. Any unauthorized access to `/dashboard` redirects back to Sign In.
-
----
+Authenticated business users visit `https://app.example.com/sign-in` to log in. Once authenticated, they’re redirected to `https://app.example.com/acme-laptops/dashboard`. Owners see a sidebar (Dashboard, Inventory, Accounting, Settings) and a main content area with interactive charts. Cashiers see a streamlined POS view showing product lookup, cart, and payment actions. Every action (adding stock, finalizing a sale, returning a rental) makes an API call to the Laravel backend and instantly updates the UI.
 
 ## 4. Core Features
-
-- **Sign-Up Page (`/app/sign-up/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Sign-In Page (`/app/sign-in/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Authentication API (`/app/api/auth/route.ts`)**: Handles both registration and login based on HTTP method, integrates password hashing (bcrypt) and session or JWT logic.
-- **Global Layout (`/app/layout.tsx` + `globals.css`)**: Shared header, footer, and CSS resets across all pages.
-- **Dashboard Layout (`/app/dashboard/layout.tsx` + `dashboard/theme.css`)**: Sidebar or top nav for authenticated flows, section-specific styling.
-- **Dashboard Page (`/app/dashboard/page.tsx`)**: Reads `data.json`, renders it as cards or tables.
-- **Static Data Source (`/app/dashboard/data.json`)**: Example dataset to demo dynamic rendering.
-- **TypeScript Configuration**: `tsconfig.json` with strict mode and path aliases (if any).
-
----
+- **Authentication & RBAC**: Sign-up/sign-in, token management, session storage, role-based UI (Owner vs. Cashier)
+- **Multi-Tenant Routing**: File-system routes under `/app/[business-slug]`, isolating storefront and admin panels
+- **Owner Dashboard**: Charts (`ChartAreaInteractive.tsx`), data tables (`DataTable.tsx`), key metrics
+- **Cashier POS Interface**: Search/select inventory, shopping cart state, discount application, transaction finalization
+- **Inventory Management**: Add/edit products, quantity updates, rental status tracking
+- **Booking & Returns**: Rental booking form with image upload (user ID), rental workflow (booking → checkout → return)
+- **Invoicing & WhatsApp Checkout**: Modal to generate invoices, `whatsapp://send?phone=…&text=…` link
+- **API Client Service**: Centralized Axios/Fetch adapter (`lib/api-client.ts`) handling base URL, auth headers, error handling
+- **State Management**: Global store for session, roles, cart (Zustand or Jotai)
+- **Theming & Responsiveness**: Tailwind CSS, next-themes for dark mode, `use-mobile` hook for touch-friendly layout
+- **Testing**: Unit/integration tests (React Testing Library, Vitest), E2E tests (Playwright or Cypress)
+- **CI/CD**: GitHub Actions workflows for testing, building, and deploying the frontend to Vercel
 
 ## 5. Tech Stack & Tools
-
-- **Framework**: Next.js (App Router) for file-based routing, SSR/SSG, and API routes.
-- **Language**: TypeScript for type safety.
-- **UI Library**: React 18 for component-based UI.
-- **Styling**: Plain CSS via `globals.css` (global reset) and `theme.css` (sectional styling). Can easily migrate to CSS Modules or Tailwind in the future.
-- **Backend**: Node.js runtime provided by Next.js API routes.
-- **Password Hashing**: bcrypt (npm package).
-- **Session/JWT**: NextAuth.js or custom JWT logic (to be decided in implementation).
-- **IDE & Dev Tools**: VS Code with ESLint, Prettier extensions. Optionally, Cursor.ai for AI-assisted coding.
-
----
+- **Frontend**
+  - Next.js (App Router) with TypeScript
+  - UI Library: shadcn/ui (Radix UI + Tailwind CSS)
+  - CSS & Theming: Tailwind CSS, next-themes
+  - State Management: Zustand or Jotai
+  - HTTP Client: Axios or native Fetch
+  - Testing: React Testing Library, Vitest, Playwright or Cypress
+  - Containerization: Docker (node:18 image)
+  - Deployment: Vercel
+- **Backend**
+  - Laravel 11 API (PHP 8.x)
+  - Authentication: Laravel Sanctum or Passport
+  - ORM: Eloquent (MySQL or PostgreSQL)
+  - File Storage: S3/R2 signed URLs for uploads
+  - CI/CD: GitHub Actions for backend build and deploy
+- **Dev Tools**
+  - IDE: VS Code + GitLens
+  - Extensions: ESLint, Prettier, Tailwind CSS IntelliSense
+  - API Client Testing: Postman or Insomnia
 
 ## 6. Non-Functional Requirements
-
-- **Performance**: Initial page load under 200 ms on a standard broadband connection. API responses under 300 ms.
-- **Security**:
-  - HTTPS only in production.
-  - Proper CORS, CSRF protection for API routes.
-  - Secure password storage (bcrypt with salt).
-  - No credentials or secrets checked into version control.
-- **Scalability**: Structure must support adding database integration, caching layers, and advanced auth flows without rewiring core app.
-- **Usability**: Forms should give real-time feedback on invalid input. Layout must be responsive (mobile > 320 px).
-- **Maintainability**: Code must adhere to TypeScript strict mode. Linting & formatting enforced by ESLint/Prettier.
-
----
+- **Performance**: Time to interactive < 3 s on 3G simulated network; API response < 200 ms for typical endpoints
+- **Security**: HTTPS enforcement, HTTP-only cookies or secure storage for tokens, CSRF protection, input validation, XSS mitigation
+- **Accessibility**: ARIA-compliant components (WCAG 2.1 AA), keyboard navigable, high-contrast support
+- **Scalability**: Support 100 tenants, 10k daily transactions without front-end degradation
+- **Reliability**: 99.9% uptime for the storefront; graceful offline handling for POS (basic retry logic)
+- **Maintainability**: Type-safe code (TypeScript), modular component-driven architecture, clear folder structure
 
 ## 7. Constraints & Assumptions
-
-- **No Database**: Dashboard uses only `data.json`; real database integration is deferred.
-- **Node Version**: Requires Node.js >= 14.
-- **Next.js Version**: Built on Next.js 13+ App Router.
-- **Authentication**: Assumes availability of bcrypt or NextAuth.js at implementation time.
-- **Hosting**: Targets serverless or Node.js-capable hosting (e.g., Vercel, Netlify).
-- **Browser Support**: Modern evergreen browsers; no IE11 support required.
-
----
+- **Laravel API** is fully implemented and available at a known base URL with documented endpoints
+- **Multitenancy** uses slug-based routing; slugs are unique and URL-safe
+- **Browser Support**: Modern evergreen browsers (Chrome, Firefox, Edge, Safari)
+- **Environment Variables**: Properly configured for API base URL, S3 credentials, JWT secrets
+- **3rd-Party Services**: S3/R2 for file uploads; WhatsApp URI scheme available on client devices
+- **Hosting**: Frontend on Vercel; backend on a PHP-friendly host (e.g., Laravel Forge)
 
 ## 8. Known Issues & Potential Pitfalls
-
-- **Static Data Limitation**: `data.json` is only for demo. A real API or database will be needed to avoid stale data.
-  *Mitigation*: Define a clear interface for data fetching so swapping to a live endpoint is trivial.
-
-- **Global CSS Conflicts**: Using global styles can lead to unintended overrides.
-  *Mitigation*: Plan to migrate to CSS Modules or utility-first CSS in Phase 2.
-
-- **API Route Ambiguity**: Single `/api/auth/route.ts` handling both sign-up and sign-in could get complex.
-  *Mitigation*: Clearly branch on HTTP method (`POST /register` vs. `POST /login`) or split into separate files.
-
-- **Lack of Testing**: No test suite means regressions can slip in.
-  *Mitigation*: Build a minimal Jest + React Testing Library setup in an early iteration.
-
-- **Error Handling Gaps**: Client and server must handle edge cases (network failures, malformed input).
-  *Mitigation*: Define a standard error response schema and show user-friendly messages.
+- **API Rate Limits**: Backend may throttle requests—implement exponential backoff or debounce search calls.
+- **CORS Configuration**: Ensure Laravel CORS allows requests from the Next.js domain.
+- **Token Expiry**: Handle token refresh flows or force re-login on 401 responses.
+- **File Upload Size**: Large image uploads can hang—implement client-side compression or limit file size.
+- **Dynamic Route Collisions**: Slugs matching reserved paths (e.g., `api`, `dashboard`)—maintain a blacklist of reserved slugs.
+- **Error Handling**: Use React Error Boundaries and standardized error UI to surface API or network failures gracefully.
 
 ---
 
-This PRD should serve as the single source of truth for the AI model or any developer generating the next set of technical documents: Tech Stack Doc, Frontend Guidelines, Backend Structure, App Flow, File Structure, and IDE Rules. It contains all functional and non-functional requirements with no ambiguity, enabling seamless downstream development.
+This PRD is the single source of truth for the frontend and backend AI–driven docs that follow (Tech Stack Doc, Frontend Guidelines, Backend Structure, App Flow, File Structure, IDE Rules). It leaves no ambiguity on scope, flow, features, or technology choices.

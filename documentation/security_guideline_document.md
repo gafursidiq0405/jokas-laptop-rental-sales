@@ -1,116 +1,158 @@
-# Security Guidelines for codeguide-starter
+# JOKAS Web App Security Guideline Document
 
-This document defines mandatory security principles and implementation best practices tailored to the **codeguide-starter** repository. It aligns with Security-by-Design, Least Privilege, Defense-in-Depth, and other core security tenets. All sections reference specific areas of the codebase (e.g., `/app/api/auth/route.ts`, CSS files, environment configuration) to ensure practical guidance.
-
----
-
-## 1. Security by Design
-
-• Embed security from day one: review threat models whenever adding new features (e.g., new API routes, data fetching).
-• Apply “secure defaults” in Next.js configuration (`next.config.js`), enabling strict mode and disabling debug flags in production builds.
-• Maintain a security checklist in your PR template to confirm that each change has been reviewed against this guideline.
+This document outlines security best practices and requirements for the JOKAS Web App—a decoupled Next.js frontend and Laravel 11 backend serving a multitenant laptop rental and sales platform. It covers authentication, data protection, API security, web application hygiene, infrastructure hardening, and dependency management. All recommendations adhere to Security by Design, Least Privilege, Defense in Depth, and Secure Defaults.
 
 ---
 
-## 2. Authentication & Access Control
+## 1. Authentication & Access Control
 
-### 2.1 Password Storage
-- Use **bcrypt** (or Argon2) with a per-user salt to hash passwords in `/app/api/auth/route.ts`.
-- Enforce a strong password policy on both client and server: minimum 12 characters, mixed case, numbers, and symbols.
+1. **Strong Authentication**
+   - Use Laravel Sanctum for SPA token-based authentication or Passport for OAuth2 workflows.  
+   - Enforce strong password policies on registration: minimum length 12, mixed case, digits, symbols.  
+   - Store passwords using Argon2id or bcrypt with a unique per-user salt.
 
-### 2.2 Session Management
-- Issue sessions via Secure, HttpOnly, SameSite=strict cookies. Do **not** expose tokens to JavaScript.
-- Implement absolute and idle timeouts. For example, invalidate sessions after 30 minutes of inactivity.
-- Protect against session fixation by regenerating session IDs after authentication.
+2. **Session & Token Management**  
+   - Issue short-lived access tokens (e.g., 15 min) and refresh tokens with rotation.  
+   - Store tokens in HTTP-only, Secure, SameSite=strict cookies or in-memory if using Authorization headers.  
+   - Protect against session fixation by issuing new session identifiers on login.
 
-### 2.3 Brute-Force & Rate Limiting
-- Apply rate limiting at the API layer (e.g., using `express-rate-limit` or Next.js middleware) on `/api/auth` to throttle repeated login attempts.
-- Introduce exponential backoff or temporary lockout after N failed attempts.
+3. **Role-Based Access Control (RBAC)**  
+   - Define roles: `super_admin`, `owner`, `cashier`.  
+   - Implement server-side authorization checks in Laravel for every API endpoint.  
+   - On the frontend, store role in global state (Zustand) and conditionally render UI—never rely solely on client-side checks.
 
-### 2.4 Role-Based Access Control (Future)
-- Define user roles in your database model (e.g., `role = 'user' | 'admin'`).
-- Enforce server-side authorization checks in every protected route (e.g., in `dashboard/layout.tsx` loader functions).
+4. **Multi-Factor Authentication (MFA)**  
+   - Offer TOTP-based MFA for owners and super_admin accounts.  
+   - Enforce MFA enrollment for privileged roles.
 
----
-
-## 3. Input Handling & Processing
-
-### 3.1 Validate & Sanitize All Inputs
-- On **client** (`sign-up/page.tsx`, `sign-in/page.tsx`): perform basic format checks (email regex, password length).
-- On **server** (`/app/api/auth/route.ts`): re-validate inputs with a schema validator (e.g., `zod`, `Joi`).
-- Reject or sanitize any unexpected fields to prevent injection attacks.
-
-### 3.2 Prevent Injection
-- If you introduce a database later, always use parameterized queries or an ORM (e.g., Prisma) rather than string concatenation.
-- Avoid dynamic `eval()` or template rendering with unsanitized user input.
-
-### 3.3 Safe Redirects
-- When redirecting after login or logout, validate the target against an allow-list to prevent open redirects.
+5. **Brute Force & Rate Limiting**  
+   - Throttle authentication endpoints with Laravel’s `throttle` middleware (e.g., max 5 attempts per minute).  
+   - Use CAPTCHA on repeated failures.
 
 ---
 
-## 4. Data Protection & Privacy
+## 2. Input Handling & Processing
 
-### 4.1 Encryption & Secrets
-- Enforce HTTPS/TLS 1.2+ for all front-end ↔ back-end communications.
-- Never commit secrets—use environment variables and a secrets manager (e.g., AWS Secrets Manager, Vault).
+1. **Server-Side Validation**  
+   - Validate all incoming data with Laravel Form Requests and `validate()` rules.  
+   - Enforce strict typing in TypeScript models on the frontend.
 
-### 4.2 Sensitive Data Handling
-- Do ​not​ log raw passwords, tokens, or PII in server logs. Mask or redact any user identifiers.
-- If storing PII in `data.json` or a future database, classify it and apply data retention policies.
+2. **Prevent Injection Attacks**  
+   - Use Eloquent ORM or parameterized queries—never interpolate variables into SQL.  
+   - Sanitize file upload paths to prevent directory traversal.
 
----
+3. **Mitigate XSS**  
+   - Encode user-generated content in React (`dangerouslySetInnerHTML` only with sanitized HTML via DOMPurify).  
+   - Set a robust Content Security Policy (CSP) header to limit script sources.
 
-## 5. API & Service Security
+4. **CSRF Protection**  
+   - Enable Laravel’s CSRF middleware for state-changing (POST/PUT/DELETE) requests.  
+   - On the frontend, include the `X-XSRF-TOKEN` header with each request.
 
-### 5.1 HTTPS Enforcement
-- In production, redirect all HTTP traffic to HTTPS (e.g., via Vercel’s redirect rules or custom middleware).
-
-### 5.2 CORS
-- Configure `next.config.js` or API middleware to allow **only** your front-end origin (e.g., `https://your-domain.com`).
-
-### 5.3 API Versioning & Minimal Exposure
-- Version your API routes (e.g., `/api/v1/auth`) to handle future changes without breaking clients.
-- Return only necessary fields in JSON responses; avoid leaking internal server paths or stack traces.
+5. **Secure File Uploads**  
+   - Allow only specific MIME types (e.g., `image/jpeg`, `image/png`) and size limits.  
+   - Store uploads outside `public` or use signed URLs (S3/R2) with time-limited access.
 
 ---
 
-## 6. Web Application Security Hygiene
+## 3. Data Protection & Privacy
 
-### 6.1 CSRF Protection
-- Use anti-CSRF tokens for any state-changing API calls. Integrate Next.js CSRF middleware or implement synchronizer tokens stored in cookies.
+1. **Encryption in Transit & At Rest**  
+   - Enforce HTTPS (TLS 1.2+); disable weak ciphers and protocols.  
+   - Enable database encryption for sensitive columns (e.g., PII) using AES-256.
 
-### 6.2 Security Headers
-- In `next.config.js` (or a custom server), add these headers:
-  - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`
-  - `X-Content-Type-Options: nosniff`
-  - `X-Frame-Options: DENY`
-  - `Referrer-Policy: no-referrer-when-downgrade`
-  - `Content-Security-Policy`: restrict script/style/src to self and trusted CDNs.
+2. **Secrets Management**  
+   - Store API keys and database credentials in a vault (e.g., AWS Secrets Manager or Laravel Env Vault).  
+   - Do not commit `.env` files or secrets to source control.
 
-### 6.3 Secure Cookies
-- Set `Secure`, `HttpOnly`, `SameSite=Strict` on all cookies. Avoid storing sensitive data in `localStorage`.
+3. **Logging & Error Handling**  
+   - Log at `info` level for normal operations; use `error` for exceptions—avoid PII in logs.  
+   - Customize exception handler to return generic messages (`“An unexpected error occurred”`) in production.
 
-### 6.4 Prevent XSS
-- Escape or encode all user-supplied data in React templates. Avoid `dangerouslySetInnerHTML` unless content is sanitized.
-
----
-
-## 7. Infrastructure & Configuration Management
-
-- Harden your hosting environment (e.g., Vercel/Netlify) by disabling unnecessary endpoints (GraphQL/GraphiQL playgrounds in production).
-- Rotate secrets and API keys regularly via your secrets manager.
-- Maintain minimal privileges: e.g., database accounts should only have read/write on required tables.
-- Keep Node.js, Next.js, and all system packages up to date.
+4. **Privacy Compliance**  
+   - Provide data deletion endpoints for GDPR Right to Erasure.  
+   - Mask or hash PII in logs and backups.
 
 ---
 
-## 8. Dependency Management
+## 4. API & Service Security
 
-- Commit and maintain `package-lock.json` to guarantee reproducible builds.
-- Integrate a vulnerability scanner (e.g., GitHub Dependabot, Snyk) to monitor and alert on CVEs in dependencies.
-- Trim unused packages; each added library increases the attack surface.
+1. **HTTPS Enforcement**  
+   - Redirect all HTTP traffic to HTTPS at the load balancer or web server (NGINX/Apache).
+
+2. **CORS Configuration**  
+   - Use strict CORS policy in Laravel (`config/cors.php`), whitelisting only the frontend origin(s).
+
+3. **Rate Limiting & Throttling**  
+   - Apply Laravel’s `throttle` middleware to sensitive endpoints (e.g., login, file upload, invoice generation).
+
+4. **Minimal Data Exposure**  
+   - Return only required fields in JSON responses; use API Resource transformers to shape responses.
+
+5. **API Versioning**  
+   - Prefix endpoints with `/api/v1/…` to allow safe evolution.
 
 ---
 
-Adherence to these guidelines will ensure that **codeguide-starter** remains secure, maintainable, and resilient as it evolves. Regularly review and update this document to reflect new threats and best practices.
+## 5. Web Application Security Hygiene
+
+1. **Security Headers**  
+   - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`  
+   - `X-Content-Type-Options: nosniff`  
+   - `X-Frame-Options: DENY`  
+   - `Referrer-Policy: no-referrer-when-downgrade`  
+   - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';`  
+   - Implement these in `next.config.js` and Laravel’s middleware.
+
+2. **Secure Cookies**  
+   - Set `Secure`, `HttpOnly`, `SameSite=Strict` for session and CSRF cookies.
+
+3. **Client-Side Storage**  
+   - Avoid storing sensitive tokens in `localStorage` or `sessionStorage`—use cookies.
+
+4. **Subresource Integrity (SRI)**  
+   - Add SRI hashes for CDN-served scripts (e.g., analytics, third-party widgets).
+
+---
+
+## 6. Infrastructure & Configuration Management
+
+1. **Server Hardening**  
+   - Disable unused services and ports.  
+   - Enforce SSH key-based access and disable root login.
+
+2. **TLS/SSL Configuration**  
+   - Use Let’s Encrypt or managed certificates.  
+   - Prefer cipher suites with forward secrecy (e.g., ECDHE).
+
+3. **Environment Configuration**  
+   - Use separate environments (dev, staging, production).  
+   - Ensure `APP_DEBUG=false` in production.
+
+4. **File & Directory Permissions**  
+   - Set `755` for directories and `644` for files; private keys and `.env` use `600`.
+
+5. **Disable Debug in Production**  
+   - Remove X-debug extensions; disable detailed error pages.
+
+---
+
+## 7. Dependency Management
+
+1. **Secure Dependencies**  
+   - Vet npm, Composer packages before adoption—check npm advisories, Packagist stats.
+
+2. **Regular Vulnerability Scanning**  
+   - Integrate Snyk or GitHub Dependabot for both npm and Composer.  
+   - Address high and critical CVEs promptly.
+
+3. **Lockfiles & Pinning**  
+   - Commit `package-lock.json`, `yarn.lock`, `composer.lock` to ensure reproducible builds.
+
+4. **Minimize Footprint**  
+   - Remove unused modules and Composer packages.  
+   - Use tools like `npm prune` and `composer unused` to identify orphans.
+
+---
+
+**By following these guidelines, the JOKAS Web App will achieve a robust, defense-in-depth security posture, safeguarding both tenant data and infrastructure.**

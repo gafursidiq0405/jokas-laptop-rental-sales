@@ -1,22 +1,40 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { signIn } from "@/lib/auth-client";
-import { Loader2 } from "lucide-react";
+import { authService } from "@/lib/auth-service";
+import { Loader2, Building2 } from "lucide-react";
 
 export default function SignInPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [businessSlug, setBusinessSlug] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
     const router = useRouter();
+    const searchParams = useSearchParams();
+
+    useEffect(() => {
+        // Check if user is already authenticated
+        if (authService.isAuthenticated()) {
+            authService.redirectToDashboard();
+        }
+
+        // Extract business slug from URL or search params
+        const urlSlug = window.location.pathname.split('/')[1];
+        const searchSlug = searchParams.get('business');
+        const slug = searchSlug || urlSlug;
+
+        if (slug && slug !== 'sign-in' && slug !== 'sign-up') {
+            setBusinessSlug(slug);
+        }
+    }, [searchParams]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -24,18 +42,23 @@ export default function SignInPage() {
         setError("");
 
         try {
-            const result = await signIn.email({
+            const result = await authService.login({
                 email,
                 password,
+                business_slug: businessSlug || undefined,
             });
 
-            if (result.error) {
-                setError(result.error.message || "Sign in failed");
-            } else {
-                router.push("/dashboard");
+            if (result.user && result.token) {
+                // Successful login, redirect will be handled by auth service
+                const redirectUrl = searchParams.get('redirect');
+                if (redirectUrl) {
+                    router.push(redirectUrl);
+                } else {
+                    authService.redirectToDashboard();
+                }
             }
-        } catch (err) {
-            setError("An unexpected error occurred");
+        } catch (err: any) {
+            setError(err.message || "Sign in failed. Please check your credentials.");
         } finally {
             setIsLoading(false);
         }
@@ -47,7 +70,7 @@ export default function SignInPage() {
                 <CardHeader className="text-center">
                     <CardTitle className="text-2xl font-bold">Sign In</CardTitle>
                     <CardDescription>
-                        Enter your email and password to access your account
+                        Enter your credentials to access your JOKAS account
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -57,6 +80,27 @@ export default function SignInPage() {
                                 <AlertDescription>{error}</AlertDescription>
                             </Alert>
                         )}
+
+                        {!businessSlug && (
+                            <div className="space-y-2">
+                                <Label htmlFor="businessSlug">
+                                    <Building2 className="inline mr-2 h-4 w-4" />
+                                    Business Slug (Optional)
+                                </Label>
+                                <Input
+                                    id="businessSlug"
+                                    type="text"
+                                    placeholder="e.g., jokas-laptops"
+                                    value={businessSlug}
+                                    onChange={(e) => setBusinessSlug(e.target.value)}
+                                    disabled={isLoading}
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    Enter your business slug if you're part of a specific tenant
+                                </p>
+                            </div>
+                        )}
+
                         <div className="space-y-2">
                             <Label htmlFor="email">Email</Label>
                             <Input
